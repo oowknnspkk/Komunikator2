@@ -140,7 +140,7 @@ function LoginPage() {
             id="username"
             type="text"
             autoComplete="username"
-            placeholder="np. cwel_123"
+            placeholder="np. c*el_123"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             minLength={3}
