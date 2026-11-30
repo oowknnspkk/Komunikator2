@@ -211,7 +211,7 @@ function LoginPage() {
 
       <div className="ads">
         <div className="advertisement3">
-          <img src={reklama3} alt="Reklama kasyna online" />
+          <a href="https://www.youtube.com/watch?v=oHg5SJYRHA0"><img src={reklama3} alt="Reklama kasyna online" /></a>
         </div>
         <div className="advertisement4">
           <a href="https://www.tottenhamhotspur.com/"><img src={reklama4} alt="Reklama" /></a>
