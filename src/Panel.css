@@ -368,6 +368,27 @@ body {
   font-weight: 600;
 }
 
+.friends-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.friends-heading h2 {
+  margin: 0;
+}
+
+.add-channel-button {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+
 .messenger-friends p {
   color: var(--text-muted);
   font-size: 13px;

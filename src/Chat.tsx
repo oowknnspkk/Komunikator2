@@ -180,7 +180,16 @@ export default function Chat() {
   return (
     <section className="messenger">
       <aside className="messenger-friends">
-        <h2>Znajomi</h2>
+        <div className="friends-heading">
+          <h2>Znajomi</h2>
+          <button
+            className="button button-secondary add-channel-button"
+            type="button"
+            aria-label="Dodaj kanał czatu"
+          >
+            +
+          </button>
+        </div>
         {friends.length === 0 && <p>Nie masz jeszcze znajomych.</p>}
         {friends.map(friend => (
           <button
