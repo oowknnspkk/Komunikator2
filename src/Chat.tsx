@@ -211,17 +211,32 @@ export default function Chat() {
             </button>
           </form>
         )}
-        {friends.length === 0 && <p>Nie masz jeszcze znajomych.</p>}
-        {friends.map(friend => (
-          <button
-            className={friend.id === friendId ? 'friend-button selected' : 'friend-button'}
-            key={friend.id}
-            type="button"
-            onClick={() => setFriendId(friend.id)}
-          >
-            {friend.username}
+        <div className="friends-list">
+          {friends.length === 0 && <p>Nie masz jeszcze znajomych.</p>}
+          {friends.map(friend => (
+            <button
+              className={friend.id === friendId ? 'friend-button selected' : 'friend-button'}
+              key={friend.id}
+              type="button"
+              onClick={() => setFriendId(friend.id)}
+            >
+              {friend.username}
+            </button>
+          ))}
+        </div>
+
+        <form className="add-friend-form" onSubmit={addFriend}>
+          <input
+            value={friendUsername}
+            onChange={event => setFriendUsername(event.target.value)}
+            placeholder="Nazwa użytkownika"
+            aria-label="Nazwa znajomego"
+            maxLength={100}
+          />
+          <button className="button button-secondary" disabled={addingFriend}>
+            {addingFriend ? 'Dodawanie...' : 'Dodaj znajomego'}
           </button>
-        ))}
+        </form>
       </aside>
 
       <div className="conversation">
@@ -258,17 +273,6 @@ export default function Chat() {
           </button>
         </form>
 
-        <form className="add-friend-form" onSubmit={addFriend}>
-          <input
-            value={friendUsername}
-            onChange={event => setFriendUsername(event.target.value)}
-            placeholder="Dodaj znajomego po nazwie użytkownika"
-            maxLength={100}
-          />
-          <button className="button button-secondary" disabled={addingFriend}>
-            {addingFriend ? 'Dodawanie...' : 'Dodaj znajomego'}
-          </button>
-        </form>
       </div>
     </section>
   )

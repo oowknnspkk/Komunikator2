@@ -356,7 +356,10 @@ body {
 }
 
 .messenger-friends {
+  display: flex;
+  flex-direction: column;
   flex: 0 0 190px;
+  min-height: 0;
   padding: 14px;
   border-right: 1px solid var(--border);
 }
@@ -432,6 +435,37 @@ body {
 .friend-button:hover,
 .friend-button.selected {
   background: var(--surface-muted);
+}
+
+.friends-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.add-friend-form {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.add-friend-form input {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.add-friend-form input::placeholder {
+  color: var(--text-muted);
+}
+
+.add-friend-form .button {
+  width: 100%;
 }
 
 .conversation {
