@@ -5,7 +5,10 @@ type Friend = {
   id: string
   username: string
 }
-
+type Channel = {
+  id: number
+  name: string
+}
 type Message = {
   id: string
   sender_id: string
@@ -26,6 +29,8 @@ export default function Chat() {
   const [isAddingChannel, setIsAddingChannel] = useState(false)
   const [channelName, setChannelName] = useState('')
   const endOfMessagesRef = useRef<HTMLDivElement>(null)
+  const [channels, setChannels] = useState<Channel[]>([])
+  const [creatingChannel, setCreatingChannel] = useState(false)
 
   useEffect(() => {
     async function loadFriends() {
@@ -176,7 +181,39 @@ export default function Chat() {
       setAddingFriend(false)
     }
   }
+  async function createChannel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
 
+    const name = channelName.trim()
+    if (!name || creatingChannel) return
+
+    setCreatingChannel(true)
+
+    try {
+      const response = await fetch('/api/channels', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Nie udało się utworzyć kanału.')
+
+      }
+
+      setChannels(current => [...current, data.channel])
+      setChannelName('')
+      setIsAddingChannel(false)
+      setError('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Błąd tworzenia kanału.')
+    } finally {
+      setCreatingChannel(false)
+    }
+  }
   const selectedFriend = friends.find(friend => friend.id === friendId)
 
   return (
@@ -195,10 +232,7 @@ export default function Chat() {
           </button>
         </div>
         {isAddingChannel && (
-          <form
-            className="add-channel-form"
-            onSubmit={event => event.preventDefault()}
-          >
+          <form className="add-channel-form" onSubmit={createChannel}>
             <input
               value={channelName}
               onChange={event => setChannelName(event.target.value)}
@@ -206,11 +240,20 @@ export default function Chat() {
               aria-label="Nazwa kanału"
               maxLength={100}
             />
-            <button className="button button-secondary" type="submit">
-              Utwórz
+            <button
+              className="button button-secondary"
+              type="submit"
+              disabled={creatingChannel || !channelName.trim()}
+            >
+              {creatingChannel ? 'Tworzenie...' : 'Utwórz'}
             </button>
           </form>
         )}
+        {channels.map(channel => (
+          <div className="friend-button" key={channel.id}>
+            # {channel.name}
+          </div>
+        ))}
         <div className="friends-list">
           {friends.length === 0 && <p>Nie masz jeszcze znajomych.</p>}
           {friends.map(friend => (
