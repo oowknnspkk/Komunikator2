@@ -23,6 +23,8 @@ export default function Chat() {
   const [error, setError] = useState('')
   const [isSending, setIsSending] = useState(false)
   const [addingFriend, setAddingFriend] = useState(false)
+  const [isAddingChannel, setIsAddingChannel] = useState(false)
+  const [channelName, setChannelName] = useState('')
   const endOfMessagesRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -186,10 +188,29 @@ export default function Chat() {
             className="button button-secondary add-channel-button"
             type="button"
             aria-label="Dodaj kanał czatu"
+            aria-expanded={isAddingChannel}
+            onClick={() => setIsAddingChannel(current => !current)}
           >
             +
           </button>
         </div>
+        {isAddingChannel && (
+          <form
+            className="add-channel-form"
+            onSubmit={event => event.preventDefault()}
+          >
+            <input
+              value={channelName}
+              onChange={event => setChannelName(event.target.value)}
+              placeholder="Nazwa kanału"
+              aria-label="Nazwa kanału"
+              maxLength={100}
+            />
+            <button className="button button-secondary" type="submit">
+              Utwórz
+            </button>
+          </form>
+        )}
         {friends.length === 0 && <p>Nie masz jeszcze znajomych.</p>}
         {friends.map(friend => (
           <button
