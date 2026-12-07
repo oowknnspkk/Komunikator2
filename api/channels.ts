@@ -8,7 +8,7 @@ const supabase = createClient(
 )
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method !== 'POST') {
+  if (req.method !== 'GET' && req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
 
@@ -33,7 +33,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(401).json({ error: 'Sesja wygasła.' })
   }
 
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
+  if (req.method === 'GET') {
+    const { data: memberships, error: membershipsError } = await supabase
+      .from('channel_members')
+      .select('channel_id')
+      .eq('user_id', userId)
+
+    if (membershipsError) {
+      return res.status(500).json({ error: 'Nie udało się pobrać kanałów.' })
+    }
+
+    const channelIds = [...new Set((memberships ?? []).map(item => item.channel_id))]
+
+    if (channelIds.length === 0) {
+      return res.status(200).json({ channels: [] })
+    }
+
+    const { data: channels, error: channelsError } = await supabase
+      .from('channels')
+      .select('id, name')
+      .in('id', channelIds)
+      .order('name')
+
+    if (channelsError) {
+      return res.status(500).json({ error: 'Nie udało się pobrać kanałów.' })
+    }
+
+    return res.status(200).json({ channels: channels ?? [] })
+  }
+
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
 
   if (!name || name.length > 100) {
     return res.status(400).json({

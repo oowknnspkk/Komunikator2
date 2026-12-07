@@ -6,18 +6,23 @@ type Friend = {
   username: string
 }
 type Channel = {
-  id: number
+  id: string
   name: string
 }
 type Message = {
-  id: string
+  id: string | number
   sender_id: string
-  recipient_id: string
   content: string
   created_at: string
+  sender_username?: string
 }
 
-export default function Chat() {
+type ChannelMember = {
+  id: string
+  username: string
+}
+
+export default function Chat({ userId }: { userId: string }) {
   const [friends, setFriends] = useState<Friend[]>([])
   const [friendId, setFriendId] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
@@ -31,6 +36,11 @@ export default function Chat() {
   const endOfMessagesRef = useRef<HTMLDivElement>(null)
   const [channels, setChannels] = useState<Channel[]>([])
   const [creatingChannel, setCreatingChannel] = useState(false)
+  const [selectedChannelId, setSelectedChannelId] = useState<string | null>(null)
+  const [channelMembers, setChannelMembers] = useState<ChannelMember[]>([])
+  const [memberUsername, setMemberUsername] = useState('')
+  const [isAddingMember, setIsAddingMember] = useState(false)
+  const [addingMember, setAddingMember] = useState(false)
 
   useEffect(() => {
     async function loadFriends() {
@@ -55,8 +65,29 @@ export default function Chat() {
   }, [])
 
   useEffect(() => {
-    if (!friendId) {
-      setMessages([])
+    async function loadChannels() {
+      try {
+        const response = await fetch('/api/channels', {
+          credentials: 'same-origin',
+        })
+        const data: { channels?: Channel[]; error?: string } = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Nie udało się pobrać kanałów.')
+        }
+
+        setChannels(data.channels ?? [])
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Błąd pobierania kanałów.')
+      }
+    }
+
+    void loadChannels()
+  }, [])
+
+  useEffect(() => {
+    const channelId = selectedChannelId
+    if (!friendId && channelId === null) {
       return
     }
 
@@ -64,10 +95,10 @@ export default function Chat() {
 
     async function loadMessages() {
       try {
-        const response = await fetch(
-          `/api/messages?friendId=${encodeURIComponent(friendId)}`,
-          { credentials: 'same-origin' },
-        )
+        const url = channelId !== null
+          ? `/api/channel-messages?channelId=${encodeURIComponent(channelId)}`
+          : `/api/messages?friendId=${encodeURIComponent(friendId)}`
+        const response = await fetch(url, { credentials: 'same-origin' })
         const data = await response.json()
 
         if (!response.ok) throw new Error(data.error || 'Nie udało się pobrać wiadomości.')
@@ -90,7 +121,39 @@ export default function Chat() {
       active = false
       window.clearInterval(timer)
     }
-  }, [friendId])
+  }, [friendId, selectedChannelId])
+
+  useEffect(() => {
+    const channelId = selectedChannelId
+    if (channelId === null) return
+
+    let active = true
+
+    async function loadMembers() {
+      try {
+        const response = await fetch(
+          `/api/channel-members?channelId=${channelId}`,
+          { credentials: 'same-origin' },
+        )
+        const data: { members?: ChannelMember[]; error?: string } = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Nie udało się pobrać uczestników kanału.')
+        }
+
+        if (active) setChannelMembers(data.members ?? [])
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Błąd pobierania uczestników kanału.')
+        }
+      }
+    }
+
+    void loadMembers()
+    return () => {
+      active = false
+    }
+  }, [selectedChannelId])
 
   useEffect(() => {
     if (endOfMessagesRef.current) {
@@ -100,16 +163,21 @@ export default function Chat() {
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!friendId || !content.trim() || isSending) return
+    if ((!friendId && selectedChannelId === null) || !content.trim() || isSending) return
 
     setIsSending(true)
 
     try {
-      const response = await fetch('/api/messages', {
+      const isChannel = selectedChannelId !== null
+      const response = await fetch(isChannel ? '/api/channel-messages' : '/api/messages', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ friendId, content }),
+        body: JSON.stringify(
+          isChannel
+            ? { channelId: selectedChannelId, content }
+            : { friendId, content },
+        ),
       })
       const data: { message?: Message; error?: string } = await response
         .json()
@@ -121,11 +189,12 @@ export default function Chat() {
         )
       }
 
-      if (!data.message) {
+      const message = data.message
+      if (!message) {
         throw new Error('Serwer nie zwrócił wysłanej wiadomości.')
       }
 
-      setMessages(current => [...current, data.message!])
+      setMessages(current => [...current, message])
       setContent('')
       setError('')
     } catch (err) {
@@ -173,6 +242,10 @@ export default function Chat() {
           : [...current, friend].sort((a, b) => a.username.localeCompare(b.username)),
       )
       setFriendId(friend.id)
+      setSelectedChannelId(null)
+      setMessages([])
+      setChannelMembers([])
+      setContent('')
       setFriendUsername('')
       setError('')
     } catch (err) {
@@ -205,6 +278,11 @@ export default function Chat() {
       }
 
       setChannels(current => [...current, data.channel])
+      setFriendId('')
+      setSelectedChannelId(data.channel.id)
+      setMessages([])
+      setChannelMembers([])
+      setContent('')
       setChannelName('')
       setIsAddingChannel(false)
       setError('')
@@ -214,17 +292,59 @@ export default function Chat() {
       setCreatingChannel(false)
     }
   }
+
+  async function addChannelMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const username = memberUsername.trim()
+    if (selectedChannelId === null || !username || addingMember) return
+
+    setAddingMember(true)
+
+    try {
+      const response = await fetch('/api/channel-members', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channelId: selectedChannelId, username }),
+      })
+      const data: { member?: ChannelMember; error?: string } = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Nie udało się dodać użytkownika do kanału.')
+      }
+
+      if (!data.member) {
+        throw new Error('Serwer nie zwrócił dodanego użytkownika.')
+      }
+
+      const member = data.member
+      setChannelMembers(current =>
+        current.some(item => item.id === member.id)
+          ? current
+          : [...current, member].sort((a, b) => a.username.localeCompare(b.username)),
+      )
+      setMemberUsername('')
+      setIsAddingMember(false)
+      setError('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Błąd dodawania uczestnika.')
+    } finally {
+      setAddingMember(false)
+    }
+  }
+
   const selectedFriend = friends.find(friend => friend.id === friendId)
+  const selectedChannel = channels.find(channel => channel.id === selectedChannelId)
 
   return (
     <section className="messenger">
       <aside className="messenger-friends">
         <div className="friends-heading">
-          <h2>Znajomi</h2>
+          <h2>Czaty</h2>
           <button
             className="button button-secondary add-channel-button"
             type="button"
-            aria-label="Dodaj kanał czatu"
+            aria-label="Utwórz kanał czatu"
             aria-expanded={isAddingChannel}
             onClick={() => setIsAddingChannel(current => !current)}
           >
@@ -250,10 +370,22 @@ export default function Chat() {
           </form>
         )}
         {channels.map(channel => (
-          <div className="friend-button" key={channel.id}>
+          <button
+            className={channel.id === selectedChannelId ? 'friend-button selected' : 'friend-button'}
+            key={channel.id}
+            type="button"
+            onClick={() => {
+              setFriendId('')
+              setSelectedChannelId(channel.id)
+              setMessages([])
+              setChannelMembers([])
+              setContent('')
+            }}
+          >
             # {channel.name}
-          </div>
+          </button>
         ))}
+        <h2 className="friends-list-heading">Znajomi</h2>
         <div className="friends-list">
           {friends.length === 0 && <p>Nie masz jeszcze znajomych.</p>}
           {friends.map(friend => (
@@ -261,7 +393,13 @@ export default function Chat() {
               className={friend.id === friendId ? 'friend-button selected' : 'friend-button'}
               key={friend.id}
               type="button"
-              onClick={() => setFriendId(friend.id)}
+              onClick={() => {
+                setSelectedChannelId(null)
+                setFriendId(friend.id)
+                setMessages([])
+                setChannelMembers([])
+                setContent('')
+              }}
             >
               {friend.username}
             </button>
@@ -283,14 +421,62 @@ export default function Chat() {
       </aside>
 
       <div className="conversation">
-        <h2>{selectedFriend?.username ?? 'Wybierz znajomego'}</h2>
+        <div className="conversation-header">
+          <div>
+            <h2>
+              {selectedChannel
+                ? `# ${selectedChannel.name}`
+                : selectedFriend?.username ?? 'Wybierz czat'}
+            </h2>
+            {selectedChannel && (
+              <p className="channel-member-list">
+                Uczestnicy: {channelMembers.map(member => member.username).join(', ') || 'brak'}
+              </p>
+            )}
+          </div>
+          {selectedChannel && (
+            <button
+              className="button button-secondary"
+              type="button"
+              aria-expanded={isAddingMember}
+              onClick={() => setIsAddingMember(current => !current)}
+            >
+              Dodaj osobę
+            </button>
+          )}
+        </div>
+
+        {selectedChannel && isAddingMember && (
+          <form className="add-channel-member-form" onSubmit={addChannelMember}>
+            <input
+              value={memberUsername}
+              onChange={event => setMemberUsername(event.target.value)}
+              placeholder="Nazwa użytkownika"
+              aria-label="Nazwa użytkownika do dodania do kanału"
+              minLength={3}
+              maxLength={24}
+            />
+            <button
+              className="button button-secondary"
+              type="submit"
+              disabled={addingMember || !memberUsername.trim()}
+            >
+              {addingMember ? 'Dodawanie...' : 'Dodaj'}
+            </button>
+          </form>
+        )}
 
         <div className="message-list" aria-live="polite">
           {messages.map(message => (
             <div
-              className={message.sender_id === friendId ? 'message' : 'message own-message'}
+              className={message.sender_id === userId ? 'message own-message' : 'message'}
               key={message.id}
             >
+              {selectedChannel && (
+                <strong className="message-sender">
+                  {message.sender_id === userId ? 'Ty' : message.sender_username ?? 'Użytkownik'}
+                </strong>
+              )}
               <p>{message.content}</p>
               <time>{new Date(message.created_at).toLocaleTimeString('pl-PL', {
                 hour: '2-digit',
@@ -307,11 +493,14 @@ export default function Chat() {
           <input
             value={content}
             onChange={event => setContent(event.target.value)}
-            placeholder={friendId ? 'Napisz wiadomość…' : 'Najpierw dodaj znajomego'}
+            placeholder={friendId || selectedChannelId !== null ? 'Napisz wiadomość…' : 'Wybierz czat'}
             maxLength={4000}
-            disabled={!friendId}
+            disabled={!friendId && selectedChannelId === null}
           />
-          <button className="button button-primary" disabled={!friendId || !content.trim() || isSending}>
+          <button
+            className="button button-primary"
+            disabled={(!friendId && selectedChannelId === null) || !content.trim() || isSending}
+          >
             {isSending ? 'Wysyłanie...' : 'Wyślij'}
           </button>
         </form>

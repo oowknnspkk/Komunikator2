@@ -383,6 +383,12 @@ body {
   margin: 0;
 }
 
+.friends-list-heading {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .add-channel-button {
   width: 30px;
   min-height: 30px;
@@ -476,6 +482,38 @@ body {
   padding: 14px;
 }
 
+.conversation-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.conversation-header h2 {
+  margin-bottom: 4px;
+}
+
+.channel-member-list {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.add-channel-member-form {
+  display: flex;
+  gap: 8px;
+  padding: 0 0 10px;
+}
+
+.add-channel-member-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
 .message-list {
   display: flex;
   flex: 1;
@@ -495,6 +533,12 @@ body {
 
 .message p {
   margin: 0;
+}
+
+.message-sender {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
 }
 
 .message time {

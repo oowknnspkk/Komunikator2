@@ -110,7 +110,7 @@ export default function Panel() {
             </button>
           </header>
 
-          <Chat />
+          <Chat userId={user.id} />
 
           {logoutError && <p className="form-message panel-error" role="alert">{logoutError}</p>}
 
